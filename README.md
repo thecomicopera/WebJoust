@@ -1,4 +1,4 @@
-# The Royal Tilt — Medieval Jousting Game
+l# The Royal Tilt — Medieval Jousting Game
 
 A single-page, zero-dependency HTML5 Canvas medieval European jousting game built with vanilla ES modules and designed for instant deployment on **GitHub Pages**.
 

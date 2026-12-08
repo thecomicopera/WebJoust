@@ -93,13 +93,25 @@ export class JoustRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.width = canvas.width;
-    this.height = canvas.height;
+    this.width = 1120;
+    this.height = 440;
+    this.dpr = 1;
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.syncCanvasDpr();
+    window.addEventListener('resize', () => this.syncCanvasDpr());
+  }
+
+  syncCanvasDpr() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (dpr === this.dpr && this.canvas.width === Math.round(this.width * dpr)) return;
+    this.dpr = dpr;
+    this.canvas.width = Math.round(this.width * dpr);
+    this.canvas.height = Math.round(this.height * dpr);
   }
 
   render(state) {
-    const { ctx, width, height } = this;
+    const { ctx, width, height, dpr } = this;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
     const shakeX = !this.reducedMotion && state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
@@ -589,28 +601,31 @@ export class JoustRenderer {
       ctx.save();
       const inFoul = aimOffset > 0.72;
       ctx.strokeStyle = inFoul ? '#ff4f4f' : '#ffd86b';
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(targetX, reticleY, 12, 0, Math.PI * 2);
+      ctx.arc(targetX, reticleY, 16, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(targetX - 17, reticleY);
-      ctx.lineTo(targetX - 7, reticleY);
-      ctx.moveTo(targetX + 7, reticleY);
-      ctx.lineTo(targetX + 17, reticleY);
+      ctx.moveTo(targetX - 22, reticleY);
+      ctx.lineTo(targetX - 9, reticleY);
+      ctx.moveTo(targetX + 9, reticleY);
+      ctx.lineTo(targetX + 22, reticleY);
       ctx.stroke();
 
       // Zone label
       let zoneText = 'SHIELD';
       if (inFoul) zoneText = 'BARRIER FOUL!';
-      else if (reticleY < helmY + 12) zoneText = 'HELM (2 pts)';
-      else if (reticleY > torsoY - 5) zoneText = 'TORSO (1 pt)';
-      else zoneText = 'SHIELD (1 pt)';
+      else if (reticleY < helmY + 12) zoneText = 'HELM (+2)';
+      else if (reticleY > torsoY - 5) zoneText = 'TORSO (+1)';
+      else zoneText = 'SHIELD (+1)';
 
-      ctx.font = '700 11px system-ui, sans-serif';
-      ctx.fillStyle = inFoul ? '#ff7c7c' : '#ffe494';
+      ctx.font = '800 15px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(zoneText, targetX, helmY - 20);
+      ctx.strokeStyle = 'rgba(18, 13, 10, 0.92)';
+      ctx.lineWidth = 4;
+      ctx.strokeText(zoneText, targetX, helmY - 22);
+      ctx.fillStyle = inFoul ? '#ff7c7c' : '#ffe494';
+      ctx.fillText(zoneText, targetX, helmY - 22);
       ctx.restore();
     }
 
@@ -619,66 +634,67 @@ export class JoustRenderer {
     const inStrikeWindow = !state.impactResolved && dist < 285 && dist > 95;
 
     ctx.save();
-    ctx.fillStyle = 'rgba(18, 13, 10, 0.82)';
-    ctx.strokeStyle = inStrikeWindow ? '#ffd56b' : '#6b533c';
-    ctx.lineWidth = 2;
+    ctx.fillStyle = 'rgba(18, 13, 10, 0.86)';
+    ctx.strokeStyle = inStrikeWindow ? '#ffd56b' : '#7b6046';
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.roundRect(16, 14, 248, 56, 8);
+    ctx.roundRect(16, 14, 304, 68, 10);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = '#f6eedf';
-    ctx.font = '700 12px system-ui, sans-serif';
+    ctx.font = '800 16px system-ui, sans-serif';
     ctx.textAlign = 'left';
     const speedMph = Math.round(state.player.speed * 26);
     if (inStrikeWindow) {
       ctx.fillStyle = '#ffd56b';
-      ctx.fillText('STRIKE NOW! [SPACE / CLICK]', 28, 34);
+      ctx.fillText('STRIKE NOW! COUCH LANCE!', 30, 38);
     } else {
-      ctx.fillText(`CHARGE SPEED: ${speedMph} mph`, 28, 34);
+      ctx.fillText(`CHARGE SPEED: ${speedMph} mph`, 30, 38);
     }
 
     // Rhythm meter bar
-    const meterX = 28;
-    const meterY = 44;
-    const meterW = 224;
-    const meterH = 14;
+    const meterX = 30;
+    const meterY = 48;
+    const meterW = 276;
+    const meterH = 18;
     ctx.fillStyle = '#2b2118';
     ctx.fillRect(meterX, meterY, meterW, meterH);
 
     // Sweet spot zone in center
-    ctx.fillStyle = inStrikeWindow ? 'rgba(255, 213, 107, 0.55)' : 'rgba(92, 184, 114, 0.45)';
+    ctx.fillStyle = inStrikeWindow ? 'rgba(255, 213, 107, 0.6)' : 'rgba(92, 184, 114, 0.5)';
     ctx.fillRect(meterX + meterW * 0.36, meterY, meterW * 0.28, meterH);
 
     // Moving cadence cursor
     const pulse = (Math.sin(state.cadencePhase) + 1) * 0.5;
-    const cursorX = meterX + pulse * (meterW - 6);
+    const cursorX = meterX + pulse * (meterW - 8);
     ctx.fillStyle = '#fff5dc';
-    ctx.fillRect(cursorX, meterY - 2, 6, meterH + 4);
+    ctx.fillRect(cursorX, meterY - 2, 8, meterH + 4);
     ctx.restore();
 
     // 3. Opponent Guard Telegraph (top-right)
     ctx.save();
-    ctx.fillStyle = 'rgba(18, 13, 10, 0.82)';
-    ctx.strokeStyle = '#6b533c';
-    ctx.lineWidth = 1.5;
+    ctx.fillStyle = 'rgba(18, 13, 10, 0.86)';
+    ctx.strokeStyle = '#7b6046';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(width - 216, 14, 200, 44, 8);
+    ctx.roundRect(width - 266, 14, 250, 56, 10);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#cbbba2';
-    ctx.font = '600 11px system-ui, sans-serif';
+    ctx.fillStyle = '#f2e6cf';
+    ctx.font = '700 15px system-ui, sans-serif';
     ctx.textAlign = 'right';
     ctx.fillText(
       `FOE GUARD: ${state.foe.guard === 'high' ? 'HIGH (Helm)' : 'MID (Shield)'}`,
       width - 28,
-      33
+      36
     );
     ctx.fillStyle = state.player.couched ? '#ffd56b' : '#96c2ee';
+    ctx.font = '700 13px system-ui, sans-serif';
     ctx.fillText(
-      state.player.couched ? 'LANCE COUCHED!' : 'Tap [SPACE] on green to spur',
+      state.player.couched ? 'LANCE COUCHED!' : 'Tap SPUR on green beat',
       width - 28,
-      49
+      57
     );
     ctx.restore();
   }
@@ -688,10 +704,10 @@ export class JoustRenderer {
     for (const c of callouts) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, c.life / 0.45);
-      ctx.font = '800 18px "Palatino Linotype", Georgia, serif';
+      ctx.font = '800 24px "Palatino Linotype", Georgia, serif';
       ctx.textAlign = 'center';
       ctx.strokeStyle = '#18110c';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 5;
       ctx.strokeText(c.text, c.x, c.y);
       ctx.fillStyle = c.color;
       ctx.fillText(c.text, c.x, c.y);

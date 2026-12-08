@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#14100d">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="The Royal Tilt — A playable medieval European jousting game with authentic lance-breaking scoring and knight career progression.">
   <title>The Royal Tilt | Medieval Jousting Tournament</title>
   <link rel="stylesheet" href="./styles.css">
@@ -156,17 +159,21 @@
 
       <!-- Tactile Combat & Accessibility Controls -->
       <div class="controls-bar" id="controls-bar">
-        <div class="control-group">
-          <span class="control-title">Lance Aim <kbd>W</kbd>/<kbd>S</kbd> or Mouse</span>
-          <div class="segmented" role="group" aria-label="Lance target elevation">
-            <button type="button" class="seg-btn" data-aim="helm" id="aim-helm-btn">Helm (2 pts)</button>
-            <button type="button" class="seg-btn is-active" data-aim="shield" id="aim-shield-btn">Shield (1 pt)</button>
-            <button type="button" class="seg-btn" data-aim="torso" id="aim-torso-btn">Torso (1 pt)</button>
+        <div class="control-group control-group--aim">
+          <span class="control-title">Lance Aim <span class="kbd-hint"><kbd>W</kbd>/<kbd>S</kbd> or Drag</span></span>
+          <div class="aim-controls-row">
+            <div class="segmented" role="group" aria-label="Lance target elevation">
+              <button type="button" class="seg-btn" data-aim="helm" id="aim-helm-btn">Helm <span class="pts-tag">(2)</span></button>
+              <button type="button" class="seg-btn is-active" data-aim="shield" id="aim-shield-btn">Shield <span class="pts-tag">(1)</span></button>
+              <button type="button" class="seg-btn" data-aim="torso" id="aim-torso-btn">Torso <span class="pts-tag">(1)</span></button>
+            </div>
+            <label class="visually-hidden" for="aim-slider">Fine lance elevation</label>
+            <input type="range" id="aim-slider" class="aim-slider" min="-92" max="88" value="0" step="1">
           </div>
         </div>
 
-        <div class="control-group">
-          <span class="control-title">Shield Guard <kbd>A</kbd>/<kbd>D</kbd></span>
+        <div class="control-group control-group--guard">
+          <span class="control-title">Shield Guard <span class="kbd-hint"><kbd>A</kbd>/<kbd>D</kbd></span></span>
           <div class="segmented" role="group" aria-label="Shield guard position">
             <button type="button" class="seg-btn" data-guard="high" id="guard-high-btn">Guard High</button>
             <button type="button" class="seg-btn is-active" data-guard="mid" id="guard-mid-btn">Guard Mid</button>
@@ -174,7 +181,7 @@
         </div>
 
         <div class="control-group control-group--action">
-          <span class="control-title">Charge &amp; Strike <kbd>Space</kbd></span>
+          <span class="control-title">Charge &amp; Strike <span class="kbd-hint"><kbd>Space</kbd></span></span>
           <button type="button" class="btn btn-primary btn-action" id="spur-strike-btn">
             Spur &amp; Couch Lance
           </button>

@@ -127,6 +127,7 @@ class JoustGame {
       bannerFDetail: document.getElementById('banner-f-detail'),
       nextPassBtn: document.getElementById('next-pass-btn'),
       spurStrikeBtn: document.getElementById('spur-strike-btn'),
+      aimSlider: document.getElementById('aim-slider'),
       aimButtons: [...document.querySelectorAll('[data-aim]')],
       guardButtons: [...document.querySelectorAll('[data-guard]')],
       rankNextLabel: document.getElementById('rank-next-label'),
@@ -196,28 +197,64 @@ class JoustGame {
       });
     });
 
+    this.el.aimSlider.addEventListener('input', () => {
+      this.setPlayerAim(Number(this.el.aimSlider.value) / 100);
+    });
+
     this.el.guardButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         this.setPlayerGuard(btn.dataset.guard);
       });
     });
 
-    // Canvas mouse/pointer aim & strike
-    this.canvas.addEventListener('pointermove', (e) => {
-      if (this.state.phase !== 'charge') return;
+    // Canvas mouse hover aim + touch drag-to-aim / tap-to-spur
+    let activePointerId = null;
+    let pointerStartX = 0;
+    let pointerStartY = 0;
+    let pointerDragged = false;
+
+    const mapPointerToAim = (clientY) => {
       const rect = this.canvas.getBoundingClientRect();
-      const normY = (e.clientY - rect.top) / rect.height;
-      // Map vertical range around opponent height (0.35..0.82) to aimY (-0.92..0.88)
+      const normY = (clientY - rect.top) / rect.height;
       const mapped = ((normY - 0.56) / 0.24) * 0.85;
       this.setPlayerAim(Math.max(-0.92, Math.min(0.88, mapped)));
-    });
+    };
 
     this.canvas.addEventListener('pointerdown', (e) => {
-      if (e.button === 2) return;
-      if (this.state.phase === 'charge') {
-        this.handleActionTrigger();
+      if (e.button === 2 || this.state.phase !== 'charge') return;
+      activePointerId = e.pointerId;
+      pointerStartX = e.clientX;
+      pointerStartY = e.clientY;
+      pointerDragged = false;
+      this.canvas.setPointerCapture?.(e.pointerId);
+      if (e.pointerType !== 'mouse') {
+        mapPointerToAim(e.clientY);
       }
     });
+
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (this.state.phase !== 'charge') return;
+      if (e.pointerType === 'mouse' && activePointerId === null) {
+        mapPointerToAim(e.clientY);
+        return;
+      }
+      if (e.pointerId !== activePointerId) return;
+      if (Math.hypot(e.clientX - pointerStartX, e.clientY - pointerStartY) > 10) {
+        pointerDragged = true;
+      }
+      mapPointerToAim(e.clientY);
+    });
+
+    const endCanvasPointer = (e, shouldTrigger) => {
+      if (e.pointerId !== activePointerId) return;
+      activePointerId = null;
+      if (shouldTrigger && !pointerDragged && this.state.phase === 'charge') {
+        this.handleActionTrigger();
+      }
+    };
+
+    this.canvas.addEventListener('pointerup', (e) => endCanvasPointer(e, true));
+    this.canvas.addEventListener('pointercancel', (e) => endCanvasPointer(e, false));
 
     // Keyboard controls
     window.addEventListener('keydown', (e) => {
@@ -296,6 +333,12 @@ class JoustGame {
         this.el.manualDialog.close();
       }
     });
+  }
+
+  haptic(pattern) {
+    if (!this.save.muted && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
+    }
   }
 
   announce(text) {
@@ -386,6 +429,8 @@ class JoustGame {
         steedTier: Math.min(3, Math.floor(opp.tier / 2) + 1),
       },
     };
+    this.setPlayerAim(0);
+    this.setPlayerGuard('mid');
   }
 
   syncKnightsAppearance() {
@@ -408,6 +453,7 @@ class JoustGame {
 
   startBout() {
     this.resetArenaToIdle();
+    document.body.classList.add('is-bout-active');
     this.el.lobbyOverlay.hidden = true;
     this.el.passBanner.hidden = true;
     this.state.courseNumber = 0;
@@ -422,6 +468,7 @@ class JoustGame {
     this.el.passBanner.hidden = true;
     this.state.courseNumber += 1;
     this.state.phase = 'charge';
+    this.canvas.classList.add('is-charging');
     this.state.impactResolved = false;
     this.state.timeScale = 1;
     this.state.slowMoTimer = 0;
@@ -471,6 +518,9 @@ class JoustGame {
 
   setPlayerAim(val) {
     this.state.player.aimY = Math.max(-0.92, Math.min(0.88, val));
+    if (this.el.aimSlider) {
+      this.el.aimSlider.value = String(Math.round(this.state.player.aimY * 100));
+    }
     const zone = this.state.player.aimY < -0.25 ? 'helm' : this.state.player.aimY > 0.25 ? 'torso' : 'shield';
     this.el.aimButtons.forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.aim === zone);
@@ -498,6 +548,7 @@ class JoustGame {
         // Closer to ideal crossing (dist ~ 155..215) yields higher strike quality
         p.strikeQuality = dist >= 135 && dist <= 235 ? 1.12 : 0.94;
         sound.playSpur();
+        this.haptic(18);
         this.addCallout(p.x + 25, p.y - 82, 'LANCE COUCHED!', '#ffd56b');
       }
       return;
@@ -512,6 +563,7 @@ class JoustGame {
       p.speed = Math.min(1.48 * steed.topSpeed, p.speed + 0.14);
       p.wobbleBoost = Math.max(0, p.wobbleBoost - 0.05);
       sound.playSpur();
+      this.haptic(10);
       this.spawnDust(p.x - 24, p.y + 38, 5, '#d5b98e');
       this.addCallout(p.x, p.y - 78, 'CLEAN SPUR!', '#88e39c');
     } else {
@@ -578,6 +630,21 @@ class JoustGame {
     if (!s.impactResolved) {
       p.speed = Math.min(1.22 * steed.topSpeed, Math.max(p.speed, 0.82 * steed.topSpeed) + dt * 0.14);
       f.speed = Math.min(1.26 * opp.speed, f.speed + dt * 0.16);
+    }
+
+    // Mirror beat & strike window feedback onto the action button for thumb play
+    const distNow = f.x - p.x;
+    const inStrike = s.phase === 'charge' && !s.impactResolved && distNow < 285 && distNow > 95;
+    const pulseNow = (Math.sin(s.cadencePhase) + 1) * 0.5;
+    const inBeat = s.phase === 'charge' && !s.impactResolved && !inStrike && pulseNow >= 0.34 && pulseNow <= 0.68;
+    this.el.spurStrikeBtn.classList.toggle('is-strike-window', inStrike && !p.couched);
+    this.el.spurStrikeBtn.classList.toggle('is-beat', inBeat);
+    if (p.couched && !s.impactResolved) {
+      this.el.spurStrikeBtn.textContent = 'Lance Couched!';
+    } else if (inStrike) {
+      this.el.spurStrikeBtn.textContent = 'STRIKE NOW! — Couch Lance';
+    } else {
+      this.el.spurStrikeBtn.textContent = 'Spur & Couch Lance';
     }
 
     // Effective aim with subtle horse gallop sway
@@ -715,6 +782,9 @@ class JoustGame {
     const s = this.state;
     s.impactResolved = true;
     s.phase = 'impact';
+    this.canvas.classList.remove('is-charging');
+    this.el.spurStrikeBtn.classList.remove('is-strike-window', 'is-beat');
+    this.el.spurStrikeBtn.textContent = 'Spur & Couch Lance';
     s.timeScale = 0.28;
     s.slowMoTimer = 0.65;
     s.shake = 12;
@@ -815,6 +885,12 @@ class JoustGame {
       hit: pOutcome.zone !== 'miss' || fOutcome.zone !== 'miss',
       foul: pOutcome.zone === 'foul',
     });
+
+    if (pOutcome.unhorsed || pOutcome.shattered || fOutcome.shattered) {
+      this.haptic([35, 25, 50]);
+    } else if (pOutcome.zone !== 'miss') {
+      this.haptic(22);
+    }
 
     s.courseLog.push({
       course: s.courseNumber,
@@ -963,6 +1039,8 @@ class JoustGame {
     `;
 
     // Return to lobby behind modal so player is ready for next bout
+    document.body.classList.remove('is-bout-active');
+    this.canvas.classList.remove('is-charging');
     this.resetArenaToIdle();
     this.el.lobbyOverlay.hidden = false;
     this.refreshAllUI();
